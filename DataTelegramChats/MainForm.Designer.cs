@@ -35,6 +35,7 @@
             label2 = new Label();
             exitBut = new Button();
             analysisBut = new Button();
+            statusLabel = new Label();
             SuspendLayout();
             // 
             // checkedListBox1
@@ -103,11 +104,21 @@
             analysisBut.UseVisualStyleBackColor = true;
             analysisBut.Click += analysisBut_Click;
             // 
+            // statusLabel
+            // 
+            statusLabel.AutoSize = true;
+            statusLabel.Location = new Point(12, 352);
+            statusLabel.Name = "statusLabel";
+            statusLabel.Size = new Size(38, 15);
+            statusLabel.TabIndex = 7;
+            statusLabel.Text = "label3";
+            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(statusLabel);
             Controls.Add(analysisBut);
             Controls.Add(exitBut);
             Controls.Add(label2);
@@ -116,7 +127,9 @@
             Controls.Add(saveButton);
             Controls.Add(checkedListBox1);
             Name = "MainForm";
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "DataTelegramChats";
+            Load += MainForm_Load;
             ResumeLayout(false);
             PerformLayout();
         }
@@ -130,5 +143,6 @@
         private Label label2;
         private Button exitBut;
         private Button analysisBut;
+        private Label statusLabel;
     }
 }

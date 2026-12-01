@@ -1,19 +1,24 @@
-﻿using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+﻿using System.Text;
+using DataTelegramChats.Properties;
+using DataTelegramChats.Interfaces;
+using System.Net.Http;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using System.Linq;
 
-namespace DataTelegramChats
+namespace DataTelegramChats.Classes
 {
-    public class OllamaMetods
+    public class OllamaMethods : IOllamaMethods
     {
-        public static async Task<string> AnalyzeWithOllamaAsync(List<string> messages)
+        private readonly HttpClient _client;
+        public OllamaMethods(HttpClient client)
         {
-            using var httpClient = new HttpClient();
-            httpClient.BaseAddress = new Uri("http://localhost:11434");
-
+            _client = client;
+        }
+        public async Task<string> AnalyzeWithOllamaAsync(List<string> messages)
+        {
+            // Используем инжектированный HttpClient (_client). Не создаём new HttpClient() здесь.
             var prompt = $@"Проанализируй следующие сообщения за последние 24 часа и составь краткую сводку:
 {string.Join("\n", messages.Take(100))}
 
@@ -29,14 +34,15 @@ namespace DataTelegramChats
             var requestBody = JsonConvert.SerializeObject(new
             {
                 model = "mistral:7b-instruct-q4_K_M",
-                prompt = prompt,
+                prompt,
                 stream = false
             });
 
-            var content = new StringContent(requestBody, System.Text.Encoding.UTF8, "application/json");
-            var response = await httpClient.PostAsync("/api/generate", content);
-            var responseText = await response.Content.ReadAsStringAsync();
+            using var content = new StringContent(requestBody, Encoding.UTF8, "application/json");
+            using var response = await _client.PostAsync("/api/generate", content);
+            response.EnsureSuccessStatusCode();
 
+            var responseText = await response.Content.ReadAsStringAsync();
             dynamic result = JsonConvert.DeserializeObject(responseText);
             return result.response;
         }

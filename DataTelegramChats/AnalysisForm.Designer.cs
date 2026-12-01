@@ -84,6 +84,7 @@
             Name = "AnalysisForm";
             StartPosition = FormStartPosition.CenterParent;
             Text = "Формирование сводки";
+            Load += AnalysisForm_Load;
             groupBox1.ResumeLayout(false);
             ResumeLayout(false);
         }

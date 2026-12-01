@@ -1,17 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-
+﻿
 namespace DataTelegramChats
 {
     public partial class _2FAForm : Form
     {
+        public string Password { get; private set; }
         public _2FAForm()
         {
             InitializeComponent();
@@ -19,13 +11,21 @@ namespace DataTelegramChats
 
         private void cancelBut_Click(object sender, EventArgs e)
         {
+            
             this.Close();
         }
 
         private void okButton_Click(object sender, EventArgs e)
         {
-            TelegramMethods.SendPassword(passwordTextBox.Text);
+            Password = passwordTextBox.Text;
+            this.DialogResult = DialogResult.OK;
             this.Close();
+        }
+
+        // Метод для получения введённого пароля
+        public string GetPassword()
+        {
+            return Password;
         }
     }
 }

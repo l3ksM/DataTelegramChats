@@ -1,41 +1,43 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-using TL;
-using WTelegram;
-using static System.Runtime.CompilerServices.RuntimeHelpers;
-
+﻿using DataTelegramChats.Interfaces;
 
 namespace DataTelegramChats
 {
     public partial class AuthorizationForm : Form
     {
-        
-        
-        public AuthorizationForm()
+        private readonly ITelegramClient _telegram;
+        private readonly IMainFormFactory _mainFormFactory;
+
+        public AuthorizationForm(ITelegramClient telegram, IMainFormFactory mainFormFactory)
         {
             InitializeComponent();
+            _telegram = telegram ?? throw new ArgumentNullException(nameof(telegram));
+            _mainFormFactory = mainFormFactory ?? throw new ArgumentNullException(nameof(mainFormFactory));
         }
 
         private async void CodeButton_Click(object sender, EventArgs e)
         {
-            
-            TelegramMethods.EntryCode(NumberTextBox1.Text);
-            CodeTextBox2.Enabled = true;
-            EntryButton.Enabled = true;
+            try
+            {
+                CodeTextBox2.Enabled = true;
+                EntryButton.Enabled = true;
+                CodeButton.Enabled = false;
+                var user = await _telegram.AuthenticateAsync(NumberTextBox1.Text);
+                MessageBox.Show($"Вы вошли как {user.first_name}");
 
+                // Создаём MainForm через фабрику — зависимости видимы через конструктор фабрики
+                var mainForm = _mainFormFactory.Create();
+                mainForm.Show();
+                this.Hide();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка аутентификации: {ex.Message}");
+            }
         }
-       
 
         private void EntryButton_Click(object sender, EventArgs e)
         {
-            TelegramMethods.SendCode(CodeTextBox2.Text);
+            _telegram.SubmitVerificationCode(CodeTextBox2.Text);
         }
     }
 }

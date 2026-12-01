@@ -1,106 +1,36 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using DataTelegramChats.Classes;
+using DataTelegramChats.Interfaces;
 using TL;
-using WTelegram;
 
 namespace DataTelegramChats
 {
     public partial class MainForm : Form
     {
-        public MainForm()
+        private readonly ITelegramData _dialogLoader;
+        private readonly IExportFormFactory _exportFactory;
+        private readonly IAnalysisFormFactory _analysisFactory;
+        private DataDialogs _loadedData;
+
+        public MainForm(ITelegramData dialogLoader,
+                        IExportFormFactory exportFactory,
+                        IAnalysisFormFactory analysisFactory)
         {
             InitializeComponent();
-            LoadTitle();
-            LoadUser();
-
-        }
-        public async void LoadTitle()
-        {
-            try
-            {
-
-                var chats = await TelegramMethods.GetTitleDialogs();
-
-                checkedListBox1.Items.Clear();
-
-                foreach (var chat in chats)
-                {
-                    // Фильтруем только активные/не удаленные чаты
-                    if (chat.IsActive)
-                    {
-                        checkedListBox1.Items.Add(chat);
-                    }
-                }
-
-                checkedListBox1.DisplayMember = "Title";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка загрузки: {ex.Message}");
-            }
-
-
-        }
-
-        public async void LoadUser()
-        {
-            try
-            {
-
-                var chats = await TelegramMethods.GetTitleUsers();
-
-                checkedListBox2.Items.Clear();
-
-                foreach (var chat in chats)
-                {
-                    checkedListBox2.Items.Add(chat); // Добавляем объект
-                }                
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка загрузки: {ex.Message}");
-            }
+            _dialogLoader = dialogLoader ?? throw new ArgumentNullException(nameof(dialogLoader));
+            _exportFactory = exportFactory ?? throw new ArgumentNullException(nameof(exportFactory));
+            _analysisFactory = analysisFactory ?? throw new ArgumentNullException(nameof(analysisFactory));
+            this.Load += MainForm_Load;
         }
 
         private void saveButton_Click(object sender, EventArgs e)
         {
-            bool countChats = checkedListBox1.CheckedItems.Count > 0;
-            bool countUsers = checkedListBox2.CheckedItems.Count > 0;
-            ExportForm.users.Clear(); 
-            ExportForm.chats.Clear();
+            var selectedChats = checkedListBox1.CheckedItems.OfType<ChatBase>().ToList();
+            var selectedUsers = checkedListBox2.CheckedItems.OfType<UserBase>().ToList();
 
-            if (countChats || countUsers)
-            {
-                if (countChats)
-                {
-                    foreach (ChatBase chat in checkedListBox1.CheckedItems)
-                    {
-                        ExportForm.chats.Add(chat);
-                       // TelegramMethods.ExportSelectedDialogs(chat);
-                    }
-                }
+            if (!selectedChats.Any() && !selectedUsers.Any()) return;
 
-                if (countUsers)
-                {
-                    foreach (UserBase user in checkedListBox2.CheckedItems)
-                    {
-                        ExportForm.users.Add(user);
-                        //TelegramMethods.ExportSelectedUsers(user);
-                    }
-                }
-
-                ExportForm exportForm = new ExportForm();
-                exportForm.ShowDialog();                                
-            }
-
-
+            using var exportForm = _exportFactory.Create(selectedChats, selectedUsers);
+            exportForm.ShowDialog(this);
         }
 
         private void exitBut_Click(object sender, EventArgs e)
@@ -108,57 +38,76 @@ namespace DataTelegramChats
             Application.Exit();
         }
 
-        private async void analysisBut_Click(object sender, EventArgs e)
+        private void analysisBut_Click(object sender, EventArgs e)
         {
-            //Проверяем, есть ли выделенные элементы
-            bool countChats = checkedListBox1.CheckedItems.Count > 0;
-            bool countUsers = checkedListBox2.CheckedItems.Count > 0;
-            AnalysisForm.users.Clear();
-            AnalysisForm.chats.Clear();
+            var selectedChats = checkedListBox1.CheckedItems.OfType<ChatBase>().ToList();
+            var selectedUsers = checkedListBox2.CheckedItems.OfType<UserBase>().ToList();
 
-            if (countChats || countUsers)
+            if (!selectedChats.Any() && !selectedUsers.Any()) return;
+
+            using var analysisForm = _analysisFactory.Create(selectedChats, selectedUsers);
+            analysisForm.ShowDialog(this);
+        }
+
+        private async void MainForm_Load(object sender, EventArgs e)
+        {
+            await LoadDialogsAsync();
+        }
+
+        private async Task LoadDialogsAsync()
+        {
+            try
             {
-                if (countChats)
-                {
-                    foreach (ChatBase chat in checkedListBox1.CheckedItems)
-                    {
-                        AnalysisForm.chats.Add(chat);
-                    }
-                }
-
-                if (countUsers)
-                {
-                    foreach (UserBase user in checkedListBox2.CheckedItems)
-                    {
-                        AnalysisForm.users.Add(user);
-                    }
-                }
-
-                AnalysisForm analysisForm = new AnalysisForm();
-                analysisForm.ShowDialog();
+                ShowLoadingIndicator(true);
+                _loadedData = await _dialogLoader.LoadDialogsAsync();
+                UpdateChatList(_loadedData.Chats);
+                UpdateUserList(_loadedData.Users);
+                MessageBox.Show($"Загружено: {_loadedData.Chats.Count} чатов, {_loadedData.Users.Count} пользователей. Всего: {_loadedData.TotalCount} элементов");
             }
-            /* try
-             {
-                 List<string> messages = new List<string>();
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка загрузки: {ex.Message}");
+            }
+            finally
+            {
+                ShowLoadingIndicator(false);
+            }
+        }
 
-                 // Получение сообщений
-                 foreach (ChatBase chat in checkedListBox1.CheckedItems)
-                 {
-                      messages = await TelegramMethods.GetRecentMessagesAsync(chat);
+        private void UpdateChatList(List<ChatBase> chats)
+        {
+            checkedListBox1.Items.Clear();
+            checkedListBox1.DisplayMember = "Title";
+            foreach (var chat in chats)
+            {
+                if (chat.IsActive)
+                    checkedListBox1.Items.Add(chat);
+            }
+            statusLabel.Text = $"Чаты: {checkedListBox1.Items.Count} элементов";
+        }
 
-                     // Анализ через Ollama
-                     var summary = await OllamaMetods.AnalyzeWithOllamaAsync(messages);
+        private void UpdateUserList(List<UserBase> users)
+        {
+            checkedListBox2.Items.Clear();
+            foreach (var user in users)
+            {
+                if (user.IsActive)
+                    checkedListBox2.Items.Add(user);
+            }
+        }
 
-                     foreach (UserBase user in checkedListBox2.CheckedItems)
-                     {
-                         await TelegramMethods.SendSummaryAsync(user, summary);
-                     }
-                 }                                              
-             }
-             catch (Exception ex)
-             {
-                 MessageBox.Show($"Ошибка: {ex.Message}");
-             }*/
+        private void ShowLoadingIndicator(bool show)
+        {
+            if (show)
+            {
+                this.Cursor = Cursors.WaitCursor;
+                statusLabel.Text = "Загрузка диалогов...";
+            }
+            else
+            {
+                this.Cursor = Cursors.Default;
+                statusLabel.Text = $"Готово. Всего элементов: {_loadedData?.TotalCount ?? 0}";
+            }
         }
     }
 }

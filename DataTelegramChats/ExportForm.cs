@@ -1,52 +1,56 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using DataTelegramChats.Interfaces;
 using TL;
 
 namespace DataTelegramChats
 {
     public partial class ExportForm : Form
     {
-        public static List<ChatBase> chats = new List<ChatBase>();
-        public static List<UserBase> users = new List<UserBase>();
+        private readonly List<ChatBase> _chats;
+        private readonly List<UserBase> _users;
+        private readonly IMessageExport _messageExport;
 
-        public ExportForm()
+        public ExportForm(IMessageExport messageExport, List<ChatBase> chats, List<UserBase> users)
         {
             InitializeComponent();
+            _messageExport = messageExport ?? throw new ArgumentNullException(nameof(messageExport));
+            _chats = chats ?? new List<ChatBase>();
+            _users = users ?? new List<UserBase>();
             limitComboBox.SelectedIndex = 1;
-
         }
-
         private void cancelBut_Click(object sender, EventArgs e)
         {
             this.Close();
         }
 
-        private void ExportForm_Load(object sender, EventArgs e)
+        private async void acceptBut_Click(object sender, EventArgs e)
         {
-
-        }
-
-        private void acceptBut_Click(object sender, EventArgs e)
-        {
-            int limit = Convert.ToInt32(limitComboBox.Text);
-            
-            foreach (ChatBase chat in chats)
+            acceptBut.Enabled = false;
+            try
             {
-                TelegramMethods.ExportSelectedDialogs(chat, limit);
-            }
+                string selectedFormat = "TXT";
+                if (JSONRadioButton.Checked) 
+                    selectedFormat = "JSON";
+                else if (DataBaseRadioButton.Checked) 
+                    selectedFormat = "SQL";
 
-            foreach (UserBase user in users)
-            {
+                int limit = Convert.ToInt32(limitComboBox.Text);
 
-                TelegramMethods.ExportSelectedUsers(user, limit);
+                foreach (var chat in _chats)
+                    await _messageExport.SaveMessagesAsync(chat, limit, selectedFormat);
+
+                foreach (var user in _users)
+                    await _messageExport.SaveMessagesAsync(user, limit, selectedFormat);
+
+                MessageBox.Show("Готово!");
             }
+            catch (Exception ex) 
+            { 
+                MessageBox.Show(ex.Message); 
+            }
+            finally 
+            { 
+                acceptBut.Enabled = true; 
+            }            
         }
     }
 }

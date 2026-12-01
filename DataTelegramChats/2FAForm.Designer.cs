@@ -65,7 +65,7 @@
             // 
             // passwordTextBox
             // 
-            passwordTextBox.Location = new Point(12, 71);
+            passwordTextBox.Location = new Point(45, 69);
             passwordTextBox.Name = "passwordTextBox";
             passwordTextBox.PasswordChar = '*';
             passwordTextBox.Size = new Size(236, 23);

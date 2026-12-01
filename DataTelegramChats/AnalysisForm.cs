@@ -1,39 +1,50 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using DataTelegramChats.Classes;
+using DataTelegramChats.Interfaces;
 using TL;
 
 namespace DataTelegramChats
 {
     public partial class AnalysisForm : Form
     {
-        public static List<ChatBase> chats = new List<ChatBase>();
-        public static List<UserBase> users = new List<UserBase>();
-        public AnalysisForm()
+        private List<ChatBase> _chats = new List<ChatBase>();
+        private List<UserBase> _users = new List<UserBase>();
+        private IMessageLoader _messageLoader;
+        private ISendAnalyze _sendAnalyze;
+        private ITelegramData _dialogLoader;
+        private IOllamaMethods _ollamaMethods;
+        private DataDialogs _loadedData;
+
+        public AnalysisForm(IMessageLoader messageLoader, ISendAnalyze sendAnalyze, ITelegramData dialogLoader, IOllamaMethods ollamaMethods, List<ChatBase> chats, List<UserBase> users)
         {
             InitializeComponent();
-            LoadSender();
+            _messageLoader = messageLoader;
+            _sendAnalyze = sendAnalyze;
+            _dialogLoader = dialogLoader;
+            _ollamaMethods = ollamaMethods;
+            _chats = chats;
+            _users = users;
         }
 
-        private async void LoadSender()
+
+        private void UpdateUserList(List<UserBase> users)
+        {
+            checkedListBox1.Items.Clear();
+
+            foreach (var user in users)
+            {
+                if (user.IsActive)
+                    // Добавляем пользователя в список с состоянием «не отмечен»
+                    checkedListBox1.Items.Add(user);
+            }
+        }
+
+        private async Task LoadSender()
         {
             try
             {
+                _loadedData = await _dialogLoader.LoadDialogsAsync();
+                UpdateUserList(_loadedData.Users);
 
-                var chats = await TelegramMethods.GetTitleUsers();
-
-                checkedListBox1.Items.Clear();
-
-                foreach (var chat in chats)
-                {
-                    checkedListBox1.Items.Add(chat); // Добавляем объект
-                }
             }
             catch (Exception ex)
             {
@@ -49,16 +60,16 @@ namespace DataTelegramChats
         {
             bool countSenders = checkedListBox1.CheckedItems.Count > 0;
 
-            if (countSenders )
+            if (countSenders)
             {
                 try
                 {
                     List<string> messages = new List<string>();
 
                     // Получение сообщений
-                    foreach (ChatBase chat in chats)
+                    foreach (ChatBase chat in _chats)
                     {
-                        messages = await TelegramMethods.GetRecentMessagesAsync(chat);
+                        messages = await _messageLoader.GetRecentMessagesAsync(chat);
                         if (messages.Count == 0)
                         {
                             MessageBox.Show(
@@ -69,19 +80,19 @@ namespace DataTelegramChats
                                 );
                             break;
                         }
-                        // Анализ через Ollama
-                        var summary = await OllamaMetods.AnalyzeWithOllamaAsync(messages);
+                        // Анализ через Ollama (через DI)
+                        var summary = await _ollamaMethods.AnalyzeWithOllamaAsync(messages);
 
                         foreach (UserBase senders in checkedListBox1.CheckedItems)
                         {
-                            await TelegramMethods.SendSummaryAsync(senders, summary);
+                            await _sendAnalyze.SendSummaryAsync(senders, summary);
                         }
                     }
 
-                    // Получение сообщений
-                    foreach (UserBase user in users)
+                    // Получение сообщений для пользователей
+                    foreach (UserBase user in _users)
                     {
-                        messages = await TelegramMethods.GetRecentMessagesFromUsersAsync(user);
+                        messages = await _messageLoader.GetRecentMessagesAsync(user);
 
                         if (messages.Count == 0)
                         {
@@ -93,13 +104,13 @@ namespace DataTelegramChats
                                 );
                             break;
                         }
-                            
-                        // Анализ через Ollama
-                        var summary = await OllamaMetods.AnalyzeWithOllamaAsync(messages);
+
+                        // Анализ через Ollama (через DI)
+                        var summary = await _ollamaMethods.AnalyzeWithOllamaAsync(messages);
 
                         foreach (UserBase senders in checkedListBox1.CheckedItems)
                         {
-                            await TelegramMethods.SendSummaryAsync(senders, summary);
+                            await _sendAnalyze.SendSummaryAsync(senders, summary);
                         }
                     }
                 }
@@ -108,6 +119,11 @@ namespace DataTelegramChats
                     MessageBox.Show($"Ошибка: {ex.Message}");
                 }
             }
+        }
+
+        private async void AnalysisForm_Load(object sender, EventArgs e)
+        {
+            await LoadSender();
         }
     }
 }
